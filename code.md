@@ -1,6 +1,6 @@
 # Full Codebase
 
-Total files included: 130
+Total files included: 134
 
 ---
 
@@ -240,8 +240,8 @@ class ActivityService extends Service {
   _poll() {
     try {
       const pwDump = Utils.exec('pw-dump 2>/dev/null || echo ""');
-      this.micActive = pwDump.includes('"capture"') && pwDump.includes('"state":"running"');
-      this.speakerActive = pwDump.includes('"playback"') && pwDump.includes('"state":"running"');
+      this.micActive = pwDump.includes('"capture"') && pwDump.includes('"state": "running"');
+      this.speakerActive = pwDump.includes('"playback"') && pwDump.includes('"state": "running"');
       this.camActive = Utils.exec('ls /dev/video* 2>/dev/null || true').split('\n').filter(Boolean).some(d => {
         const info = Utils.exec(`cat /sys/class/video4linux/$(basename ${d})/name 2>/dev/null || true`);
         return info.toLowerCase().includes('camera');
@@ -1146,8 +1146,24 @@ scrollbar {
 # FILE: `configs/ags/widgets/calendar.js`
 
 ```javascript
-const { Widget, App } = ags;
+const { Widget, App, Utils, Variable } = ags;
 const { Box, Button, Label, Window, Scrollable } = Widget;
+
+const clock = Variable('', {
+  poll: [1000, ['date', '+%H:%M:%S']],
+});
+
+const ms = Variable('', {
+  poll: [100, ['date', '+%3N']],
+});
+
+const date = Variable('', {
+  poll: [60000, ['date', '+%A, %B %d %Y']],
+});
+
+const cal = Variable('', {
+  poll: [3600000, ['cal']],
+});
 
 export default () => Window({
   name: 'calendar',
@@ -1163,20 +1179,20 @@ export default () => Window({
     children: [
       Label({
         className: 'calendar-clock',
-        label: Utils.exec('date "+%H:%M:%S"'),
+        label: clock.bind(),
       }),
       Label({
         className: 'calendar-ms',
-        label: Utils.exec('date "+%3N"'),
+        label: ms.bind(),
       }),
       Label({
         className: 'calendar-date',
-        label: Utils.exec('date "+%A, %B %d %Y"'),
+        label: date.bind(),
       }),
       Box({
         className: 'calendar-grid',
         children: [
-          Label({ label: Utils.exec('cal') }),
+          Label({ label: cal.bind() }),
         ],
       }),
       Box({
@@ -1258,8 +1274,71 @@ export default () => Window({
 # FILE: `configs/ags/widgets/dashboard.js`
 
 ```javascript
-const { Widget, App } = ags;
+const { Widget, App, Utils, Variable } = ags;
 const { Box, Button, Label, ProgressBar, Window, Scrollable } = Widget;
+
+const cpuVar = Variable(0, {
+  poll: [2000, () => {
+    try {
+      const idle = Utils.exec('cat /proc/stat | grep "^cpu " | awk \'{print $5}\'');
+      const total = Utils.exec('cat /proc/stat | grep "^cpu " | awk \'{total=0; for(i=2;i<=NF;i++) total+=$i; print total}\'');
+      return 1 - parseInt(idle) / parseInt(total);
+    } catch { return 0; }
+  }],
+});
+
+const memVar = Variable(0, {
+  poll: [2000, () => {
+    try {
+      const info = Utils.exec("cat /proc/meminfo | awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf \"%.2f\", 1-a/t}'");
+      return parseFloat(info) || 0;
+    } catch { return 0; }
+  }],
+});
+
+const diskVar = Variable(0, {
+  poll: [60000, () => {
+    try {
+      const usage = Utils.exec("df / | awk 'NR==2{print $5}' | tr -d '%'");
+      return parseInt(usage) / 100 || 0;
+    } catch { return 0; }
+  }],
+});
+
+const tempVar = Variable('N/A', {
+  poll: [10000, () => {
+    try {
+      return Utils.exec("cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | head -1 | awk '{printf \"%.0f°C\", $1/1000}'");
+    } catch { return 'N/A'; }
+  }],
+});
+
+const fanVar = Variable('N/A', {
+  poll: [10000, () => {
+    try {
+      return Utils.exec("cat /sys/class/hwmon/hwmon*/fan1_input 2>/dev/null | head -1 | awk '{print $1 \" RPM\"}'");
+    } catch { return 'N/A'; }
+  }],
+});
+
+const calVar = Variable('', {
+  poll: [3600000, ['cal']],
+});
+
+import Weather from '../services/weather.js';
+import Battery from '../services/battery.js';
+import Network from '../services/network.js';
+
+const WifiIndicator = () => Label({
+  label: Network.bind('wifi').as(w => w ? '' : '睊'),
+});
+
+const BatteryIndicator = () => Label({
+  label: Battery.bind('percent').as(p => {
+    const icons = ['', '', '', '', ''];
+    return icons[Math.min(Math.floor(p / 25), 4)] + ' ' + p + '%';
+  }),
+});
 
 export default () => Window({
   name: 'dashboard',
@@ -1285,7 +1364,7 @@ export default () => Window({
               vertical: true, spacing: 4, hexpand: true,
               children: [
                 Label({ label: 'Weather', className: 'section-subtitle' }),
-                Label({ label: 'Loading...' }),
+                Label({ label: Weather.bind('weather').as(w => w || 'Loading...') }),
               ],
             }),
             Box({ hexpand: true }),
@@ -1293,21 +1372,21 @@ export default () => Window({
               vertical: true, spacing: 4,
               children: [
                 Label({ label: 'CPU' }),
-                ProgressBar({ className: 'progress-bar', value: 0.3 }),
+                ProgressBar({ className: 'progress-bar', value: cpuVar.bind() }),
               ],
             }),
             Box({
               vertical: true, spacing: 4,
               children: [
                 Label({ label: 'RAM' }),
-                ProgressBar({ className: 'progress-bar', value: 0.5 }),
+                ProgressBar({ className: 'progress-bar', value: memVar.bind() }),
               ],
             }),
             Box({
               vertical: true, spacing: 4,
               children: [
                 Label({ label: 'Disk' }),
-                ProgressBar({ className: 'progress-bar', value: 0.6 }),
+                ProgressBar({ className: 'progress-bar', value: diskVar.bind() }),
               ],
             }),
           ],
@@ -1316,8 +1395,8 @@ export default () => Window({
         Box({
           spacing: 12,
           children: [
-            Box({ vertical: true, spacing: 2, hexpand: true, children: [Label({ label: 'Temp: 45°C' }), Label({ label: 'Fan: 2200 RPM' })] }),
-            Box({ vertical: true, spacing: 2, hexpand: true, children: [Label({ label: 'Network: WiFi' }), Label({ label: 'Battery: 85% (Good)' })] }),
+            Box({ vertical: true, spacing: 2, hexpand: true, children: [Label({ label: 'Temp: ' + tempVar.bind() }), Label({ label: 'Fan: ' + fanVar.bind() })] }),
+            Box({ vertical: true, spacing: 2, hexpand: true, children: [WifiIndicator(), BatteryIndicator()] }),
           ],
         }),
 
@@ -1325,7 +1404,15 @@ export default () => Window({
           vertical: true, spacing: 6,
           children: [
             Label({ label: 'Clipboard Preview', className: 'section-subtitle' }),
-            Label({ label: 'Last 5 items...' }),
+            Label({
+              label: Variable('').poll(2000, ['cat', Utils.HOME + '/hypr-os-custom/cache/generated/clipboard.json']).bind().as(v => {
+                try { const items = JSON.parse(v); return items.slice(0, 5).map(i => i.text || i).join('\n') || 'Empty'; }
+                catch { return 'Last 5 items...'; }
+              }),
+              css: 'font-family: monospace; font-size: 12px;',
+              wrap: true,
+              maxWidthChars: 60,
+            }),
           ],
         }),
 
@@ -1333,7 +1420,12 @@ export default () => Window({
           vertical: true, spacing: 6,
           children: [
             Label({ label: 'Now Playing', className: 'section-subtitle' }),
-            Label({ label: 'No media playing' }),
+            Label({
+              label: Variable('').poll(2000, () => {
+                try { return Utils.exec('playerctl metadata --format "{{artist}} — {{title}}" 2>/dev/null || echo "No media playing"'); }
+                catch { return 'No media playing'; }
+              }).bind(),
+            }),
           ],
         }),
 
@@ -1349,7 +1441,12 @@ export default () => Window({
           vertical: true, spacing: 6,
           children: [
             Label({ label: 'Updates', className: 'section-subtitle' }),
-            Label({ label: '0 packages available' }),
+            Label({
+              label: Variable('').poll(3600000, () => {
+                try { return Utils.exec('checkupdates 2>/dev/null | wc -l') + ' packages available'; }
+                catch { return '0 packages available'; }
+              }).bind(),
+            }),
           ],
         }),
 
@@ -1357,7 +1454,7 @@ export default () => Window({
           vertical: true, spacing: 4,
           children: [
             Label({ label: 'Calendar', className: 'section-subtitle' }),
-            Label({ label: Utils.exec('cal'), 'font-family': 'JetBrains Mono Nerd' }),
+            Label({ label: calVar.bind(), 'font-family': 'JetBrains Mono Nerd' }),
           ],
         }),
       ],
@@ -1543,8 +1640,32 @@ export default () => Window({
 # FILE: `configs/ags/widgets/media.js`
 
 ```javascript
-const { Widget, App } = ags;
+const { Widget, Utils, Variable } = ags;
 const { Box, Button, Label, Slider, Window } = Widget;
+
+const title = Variable('No track playing', {
+  poll: [2000, () => {
+    try { return Utils.exec('playerctl metadata --format "{{title}}" 2>/dev/null || echo "No track playing"'); }
+    catch { return 'No track playing'; }
+  }],
+});
+
+const artist = Variable('', {
+  poll: [2000, () => {
+    try { return Utils.exec('playerctl metadata --format "{{artist}}" 2>/dev/null || echo ""'); }
+    catch { return ''; }
+  }],
+});
+
+const progress = Variable(0, {
+  poll: [2000, () => {
+    try {
+      const pos = parseFloat(Utils.exec('playerctl position 2>/dev/null || echo 0'));
+      const len = parseInt(Utils.exec('playerctl metadata mpris:length 2>/dev/null || echo 1')) / 1000000;
+      return len > 0 ? pos / len : 0;
+    } catch { return 0; }
+  }],
+});
 
 export default () => Window({
   name: 'media',
@@ -1565,9 +1686,9 @@ export default () => Window({
         vertical: true,
         spacing: 4,
         children: [
-          Label({ label: 'No track playing', className: 'track-title' }),
-          Label({ label: 'Artist', className: 'track-artist', css: 'font-size: 11px; color: #a6adc8;' }),
-          Slider({ className: 'progress-bar', min: 0, max: 100, value: 0 }),
+          Label({ label: title.bind(), className: 'track-title' }),
+          Label({ label: artist.bind(), className: 'track-artist', css: 'font-size: 11px; color: #a6adc8;' }),
+          Slider({ className: 'progress-bar', min: 0, max: 1, value: progress.bind() }),
         ],
       }),
       Box({
@@ -1773,8 +1894,22 @@ export default () => Window({
 # FILE: `configs/ags/widgets/quicksettings.js`
 
 ```javascript
-const { Widget, App } = ags;
+const { Widget, App, Utils, Variable } = ags;
 const { Box, Button, Label, Slider, Window, ToggleButton } = Widget;
+
+import Audio from '../services/audio.js';
+import Brightness from '../services/brightness.js';
+import Network from '../services/network.js';
+import Bluetooth from '../services/bluetooth.js';
+
+const vpnActive = Variable(0, {
+  poll: [10000, () => {
+    try {
+      const out = Utils.exec('nmcli -t -f type,state dev status 2>/dev/null | grep vpn | grep -c activated || echo 0');
+      return parseInt(out) || 0;
+    } catch { return 0; }
+  }],
+});
 
 export default () => Window({
   name: 'quicksettings',
@@ -1793,9 +1928,23 @@ export default () => Window({
       Box({
         spacing: 8,
         children: [
-          ToggleButton({ label: ' WiFi', className: 'toggle' }),
-          ToggleButton({ label: ' BT', className: 'toggle' }),
-          ToggleButton({ label: ' VPN', className: 'toggle' }),
+          ToggleButton({
+            label: Network.bind('wifi').as(w => w ? ' WiFi' : '睊 WiFi'),
+            active: Network.bind('wifi'),
+            onClicked: () => Utils.exec('nmtui'),
+          }),
+          ToggleButton({
+            label: Bluetooth.bind('connected').as(c => c ? ' BT' : ' BT'),
+            active: Bluetooth.bind('connected'),
+            onClicked: () => Utils.exec('bluetoothctl'),
+          }),
+          Button({
+            label: vpnActive.bind().as(a => a > 0 ? ' VPN ●' : ' VPN ○'),
+            onClicked: () => {
+              const cmd = "nmcli connection up $(nmcli -t -f name,type con show | grep vpn | head -1 | cut -d: -f1) 2>/dev/null || nmtui";
+              Utils.exec(cmd);
+            },
+          }),
         ],
       }),
 
@@ -1804,7 +1953,13 @@ export default () => Window({
         spacing: 4,
         children: [
           Label({ label: 'Volume', xalign: 0 }),
-          Slider({ className: 'progress-bar', min: 0, max: 100, value: 70 }),
+          Slider({
+            className: 'progress-bar',
+            min: 0,
+            max: 100,
+            value: Audio.bind('volume'),
+            onChange: ({ value }) => Audio.setVolume(value),
+          }),
         ],
       }),
 
@@ -1813,17 +1968,23 @@ export default () => Window({
         spacing: 4,
         children: [
           Label({ label: 'Brightness', xalign: 0 }),
-          Slider({ className: 'progress-bar', min: 0, max: 100, value: 80 }),
+          Slider({
+            className: 'progress-bar',
+            min: 0,
+            max: 100,
+            value: Brightness.bind('value'),
+            onChange: ({ value }) => Brightness.set(value),
+          }),
         ],
       }),
 
       Box({
         spacing: 6,
         children: [
-          Button({ label: 'Study', onClicked: () => Utils.exec('modes.sh study') }),
-          Button({ label: 'Coding', onClicked: () => Utils.exec('modes.sh coding') }),
-          Button({ label: 'Gaming', onClicked: () => Utils.exec('modes.sh gaming') }),
-          Button({ label: 'Battery', onClicked: () => Utils.exec('modes.sh battery') }),
+          Button({ label: 'Study', onClicked: () => Utils.exec('~/hypr-os-custom/scripts/modes.sh study') }),
+          Button({ label: 'Coding', onClicked: () => Utils.exec('~/hypr-os-custom/scripts/modes.sh coding') }),
+          Button({ label: 'Gaming', onClicked: () => Utils.exec('~/hypr-os-custom/scripts/modes.sh gaming') }),
+          Button({ label: 'Battery', onClicked: () => Utils.exec('~/hypr-os-custom/scripts/modes.sh battery') }),
         ],
       }),
 
@@ -1876,10 +2037,30 @@ export default () => Window({
 # FILE: `configs/ags/widgets/topbar.js`
 
 ```javascript
-const { Widget, Utils } = ags;
+const { Widget, Utils, Variable } = ags;
 const { Box, Button, Label, CenterBox, EventBox } = Widget;
 
 import WorkspacePill from './workspace.js';
+import Network from '../services/network.js';
+import Battery from '../services/battery.js';
+import Audio from '../services/audio.js';
+
+const clock = Variable('', {
+  poll: [1000, ['date', '+%a %b %d  %H:%M']],
+});
+
+const audioIcon = Utils.merge(
+  [Audio.bind('muted'), Audio.bind('volume')],
+  (muted, volume) => muted ? 'ﱝ' : volume > 50 ? '' : volume > 0 ? '' : '',
+);
+
+const batteryIcon = Utils.merge(
+  [Battery.bind('percent'), Battery.bind('charging')],
+  (p, c) => {
+    const icons = ['', '', '', '', ''];
+    return icons[Math.min(Math.floor(p / 25), 4)] + (c ? ' ⚡' : '');
+  },
+);
 
 export default () => Box({
   className: 'topbar',
@@ -1893,15 +2074,15 @@ export default () => Box({
       centerWidget: Button({
         onClicked: () => App.toggleWindow('calendar'),
         child: Label({
-          label: Utils.exec('date "+%a %b %d  %H:%M"'),
+          label: clock.bind(),
         }),
       }),
       endWidget: Box({
         spacing: 8,
         children: [
-          Label({ className: 'network-icon', label: '' }),
-          Label({ className: 'battery-icon', label: '' }),
-          Label({ className: 'audio-icon', label: '' }),
+          Label({ className: 'network-icon', label: Network.bind('ssid').as(s => s ? '' : '睊') }),
+          Label({ className: 'battery-icon', label: batteryIcon }),
+          Label({ className: 'audio-icon', label: audioIcon }),
           EventBox({
             className: 'indicators-row',
             child: Label({ label: '  ' }),
@@ -1923,19 +2104,37 @@ export default () => Box({
 # FILE: `configs/ags/widgets/workspace.js`
 
 ```javascript
-const { Widget } = ags;
+const { Widget, Utils, Variable } = ags;
 const { Box, Button, Label, EventBox } = Widget;
 
-const activeWorkspace = 1;
-const occupiedWorkspaces = [1, 2, 3];
+const activeWorkspace = Variable(1, {
+  poll: [500, () => {
+    try {
+      const data = Utils.exec('hyprctl activeworkspace -j 2>/dev/null || echo "{}"');
+      return JSON.parse(data).id || 1;
+    } catch { return 1; }
+  }],
+});
+
+const occupiedWorkspaces = Variable([], {
+  poll: [500, () => {
+    try {
+      const data = Utils.exec('hyprctl workspaces -j 2>/dev/null || echo "[]"');
+      return JSON.parse(data).map(w => w.id).filter(id => id > 0).sort((a, b) => a - b);
+    } catch { return []; }
+  }],
+});
 
 export default (index) => {
-  const isActive = index === activeWorkspace;
-  const isOccupied = occupiedWorkspaces.includes(index);
-
-  let className = 'workspace-pill';
-  if (isActive) className += ' workspace-pill-active';
-  else if (isOccupied) className += ' workspace-pill-occupied';
+  const className = Utils.merge(
+    [activeWorkspace.bind(), occupiedWorkspaces.bind()],
+    (aw, ows) => {
+      let cls = 'workspace-pill';
+      if (aw === index) cls += ' workspace-pill-active';
+      else if (ows.includes(index)) cls += ' workspace-pill-occupied';
+      return cls;
+    },
+  );
 
   return EventBox({
     className,
@@ -2383,57 +2582,37 @@ env = GBM_BACKEND_MAX_BO_CREATE_ATTEMPTS,10
 # ═══════════════════════════════════════════════════════════════
 # Plugin: hyprgrass (https://github.com/hyprland-community/hyprgrass)
 # Syntax: bind = , <gesture_type>:<direction|modifier>:<fingers>, exec, <command>
-#   gesture_type: swipe, hold, pinch, edge, drag
-#   direction: u (up), d (down), l (left), r (right)
-#   FIX: hold needs duration in ms, edge uses edge:direction:fingers
+#   gesture_type: swipe, hold, pinch, edge
+#   swipe:u:3 = 3-finger swipe up
+#   hold:3:300 = 3-finger hold 300ms  (fingers:duration)
+#   pinch:i:4 = 4-finger pinch in
+#   edge:l:3 = 3-finger left edge swipe
+# NOTE: hyprgrass does NOT support drag:* or drag-to-corner gestures.
 
 plugin {
     hyprgrass {
         # ── 2 Finger ──────────────────────────────────────
-        # Swipe up/down = volume
         bind = , swipe:u:2, exec, pamixer -i 5
         bind = , swipe:d:2, exec, pamixer -d 5
-        # Swipe left/right = media prev/next
         bind = , swipe:l:2, exec, playerctl previous
         bind = , swipe:r:2, exec, playerctl next
 
         # ── 3 Finger ──────────────────────────────────────
-        # Swipe up/down = brightness
         bind = , swipe:u:3, exec, brightnessctl set +5%
         bind = , swipe:d:3, exec, brightnessctl set 5%-
-        # Swipe left/right = workspace switch
         bind = , swipe:l:3, exec, hyprctl dispatch workspace e-1
         bind = , swipe:r:3, exec, hyprctl dispatch workspace e+1
-        # Hold 3 fingers 300ms = launcher
-        bind = , hold:300:3, exec, ~/hypr-os-custom/scripts/launcher.sh
+        bind = , hold:3:300, exec, ~/hypr-os-custom/scripts/launcher.sh
 
         # ── 4 Finger ──────────────────────────────────────
-        # Swipe up = overview toggle
         bind = , swipe:u:4, exec, hyprctl dispatch hyprexpo:expo toggle
-        # Swipe down = exit overview
         bind = , swipe:d:4, exec, hyprctl dispatch hyprexpo:expo toggle
-        # Pinch in = show desktop
         bind = , pinch:i:4, exec, ~/hypr-os-custom/scripts/gesture.sh --show-desktop
-        # Pinch out = restore windows
         bind = , pinch:o:4, exec, ~/hypr-os-custom/scripts/gesture.sh --restore-windows
 
         # ── Edge Swipes ───────────────────────────────────
-        # Left edge swipe = notification center
         bind = , edge:l:3, exec, swaync-client -t
-        # Right edge swipe = quick settings panel
         bind = , edge:r:3, exec, swaync-client -op
-
-        # ── Drag-to-Edge ──────────────────────────────────
-        # Single direction edges
-        bind = , drag:t:3, exec, ~/hypr-os-custom/scripts/gesture.sh --maximize
-        bind = , drag:b:3, exec, ~/hypr-os-custom/scripts/gesture.sh --show-desktop
-        bind = , drag:l:3, exec, ~/hypr-os-custom/scripts/gesture.sh --split-left
-        bind = , drag:r:3, exec, ~/hypr-os-custom/scripts/gesture.sh --split-right
-        # Corner drags = quarter tile
-        bind = , drag:tl:3, exec, ~/hypr-os-custom/scripts/gesture.sh --quarter-tile tl
-        bind = , drag:tr:3, exec, ~/hypr-os-custom/scripts/gesture.sh --quarter-tile tr
-        bind = , drag:bl:3, exec, ~/hypr-os-custom/scripts/gesture.sh --quarter-tile bl
-        bind = , drag:br:3, exec, ~/hypr-os-custom/scripts/gesture.sh --quarter-tile br
     }
 }
 
@@ -2765,7 +2944,7 @@ input {
 # ── Gestures ────────────────────────────────────────────────
 gestures {
     workspace_swipe = true
-    workspace_swipe_finsih = true
+    workspace_swipe_finish = true
     workspace_swipe_direction_lock = true
     workspace_swipe_distance = 300
     workspace_swipe_invert = true
@@ -2866,7 +3045,7 @@ bind = $mainMod SHIFT, U, exec, ~/hypr-os-custom/scripts/cleanup.sh
 
 # ── Clipboard ───────────────────────────────────────────────
 bind = $mainMod, C, exec, ~/hypr-os-custom/scripts/clipboard.sh
-bind = $mainMod SHIFT, C, exec, cliphist wipe
+bind = $mainMod SHIFT, C, exec, ~/hypr-os-custom/scripts/clipboard.sh --delete-all
 bind = CTRL SHIFT, V, exec, wl-paste | head -1 | wl-copy
 bind = $mainMod ALT, C, exec, ~/hypr-os-custom/scripts/clipboard.sh --tags
 
@@ -2892,8 +3071,8 @@ bind = $mainMod SHIFT, H, exec, ~/hypr-os-custom/scripts/share.sh
 bind = $mainMod SHIFT, G, exec, ~/hypr-os-custom/scripts/modes.sh gaming
 bind = $mainMod SHIFT, S, exec, ~/hypr-os-custom/scripts/modes.sh study
 bind = $mainMod SHIFT, B, exec, ~/hypr-os-custom/scripts/modes.sh battery
-bind = $mainMod SHIFT, C, exec, ~/hypr-os-custom/scripts/modes.sh coding
-bind = $mainMod SHIFT, P, exec, ~/hypr-os-custom/scripts/modes.sh presentation
+bind = $mainMod SHIFT, K, exec, ~/hypr-os-custom/scripts/modes.sh coding
+bind = $mainMod SHIFT, M, exec, ~/hypr-os-custom/scripts/modes.sh presentation
 
 # ── Media Keys ──────────────────────────────────────────────
 bindel = , XF86AudioRaiseVolume, exec, pamixer -i 5
@@ -4081,7 +4260,8 @@ symbol = "·"
 
 ```python
 #!/usr/bin/env python3
-"""Activity indicator: polls PW for mic/speaker, /dev/video for cam, PID for recording."""
+"""Activity indicator: polls PW for mic/speaker, /dev/video for cam, PID for recording.
+BUG FIX: pw-dump JSON has spaces after colons — match '"state": "running"' not '"state":"running"'."""
 from __future__ import annotations
 
 import json
@@ -4119,14 +4299,15 @@ def run(cmd: list[str]) -> str:
 
 
 def check_mic() -> bool:
-    """Check if any capture node is running in PipeWire."""
-    dump = run(["pw-dump", "short"])
-    return '"capture"' in dump and '"running"' in dump
+    """Check if any capture node is running in PipeWire.
+    pw-dump JSON format:  "state": "running"  (note the space after colon)"""
+    dump = run(["pw-dump"])
+    return '"capture"' in dump and '"state": "running"' in dump
 
 
 def check_speaker() -> bool:
-    dump = run(["pw-dump", "short"])
-    return '"playback"' in dump and '"running"' in dump
+    dump = run(["pw-dump"])
+    return '"playback"' in dump and '"state": "running"' in dump
 
 
 def check_screen_recording() -> bool:
@@ -4462,7 +4643,22 @@ def main_loop() -> None:
     if HAS_DBUS:
         from gi.repository import GLib
         DBusGMainLoop(set_as_default=True)
-        _ = ClipboardDBus()  # noqa: F841
+
+        dbus_ok = False
+        for attempt in range(3):
+            try:
+                _ = ClipboardDBus()
+                dbus_ok = True
+                break
+            except Exception as e:
+                log.warning("DBus registration attempt %d/3 failed: %s", attempt + 1, e)
+                time.sleep(2)
+
+        if not dbus_ok:
+            log.error("Could not register DBus service after 3 attempts — running without DBus")
+        else:
+            log.info("DBus service registered: org.hypros.Clipboard")
+
         loop = GLib.MainLoop()
 
         def poll():
@@ -4479,7 +4675,6 @@ def main_loop() -> None:
             return True
 
         GLib.timeout_add(1000, poll)
-        log.info("DBus service registered: org.hypros.Clipboard")
         loop.run()
     else:
         # Fallback: poll-based without DBus
@@ -4881,7 +5076,7 @@ def apply_mode_settings(mode: str) -> None:
 
     elif mode == "presentation":
         # DND + no idle
-        run(["swaync-client", "-dnd", "on"])
+        run(["swaync-client", "-dn"])
         kill_hypridle()
         run(["notify-send", "Mode: Presentation", "DND on, no idle"])
 
@@ -4891,7 +5086,7 @@ def apply_mode_settings(mode: str) -> None:
         start_hypridle()
         if os.path.exists("/usr/bin/cpupower"):
             run(["sudo", "cpupower", "frequency-set", "-g", "schedutil"])
-        run(["swaync-client", "-dnd", "off"])
+        run(["swaync-client", "-df"])
         run(["hyprctl", "keyword", "misc:vfr", "true"])
         run(["brightnessctl", "set", "100%"])
         run(["notify-send", "Mode: Default", "All settings restored"])
@@ -5002,6 +5197,14 @@ fi
 # 6. Symlinks
 log "Setting up symlinks..."
 bash "$HYPR_OS_DIR/scripts/setup/symlinks.sh" 2>>"$LOG_FILE"
+
+# 6b. Asset placeholders
+mkdir -p "$HYPR_OS_DIR/assets/grub"
+mkdir -p "$HYPR_OS_DIR/assets/login"
+mkdir -p "$HYPR_OS_DIR/cache/wallpapers"
+echo "Place your GRUB theme assets here" > "$HYPR_OS_DIR/assets/grub/README.md"
+echo "Place your SDDM login theme assets here" > "$HYPR_OS_DIR/assets/login/README.md"
+log "Asset directories created"
 
 # 7. Fonts
 log "Installing fonts..."
@@ -5256,13 +5459,9 @@ esac
 #!/usr/bin/env bash
 set -euo pipefail
 
-# DOCK / SCRATCHPAD: minimize/restore/toggle scratchpad
-# BUG FIX: movetoworkspace syntax (address: prefix, not comma)
-
 SCRATCHPAD_FILE="$HOME/hypr-os-custom/state/scratchpad"
 
 toggle_scratchpad() {
-    # Check if special workspace is already visible
     local has_windows
     has_windows=$(hyprctl clients -j | python3 -c "
 import json, sys
@@ -5282,32 +5481,34 @@ print('no')
     fi
 }
 
-case "${1:-}" in
-    --toggle-scratchpad)
-        toggle_scratchpad
-        ;;
-    --minimize)
-        local addr
-        addr=$(hyprctl activewindow -j 2>/dev/null | python3 -c "
+minimize_window() {
+    local addr
+    addr=$(hyprctl activewindow -j 2>/dev/null | python3 -c "
 import json, sys
 try:
     c = json.load(sys.stdin)
     print(c.get('address', ''))
 except: pass
 " 2>/dev/null)
-        if [ -n "$addr" ]; then
-            echo "$addr" >> "$SCRATCHPAD_FILE"
-            hyprctl dispatch movetoworkspace special,address:"$addr"
-        fi
-        ;;
-    --restore)
-        if [ -s "$SCRATCHPAD_FILE" ]; then
-            local addr
-            addr=$(tail -1 "$SCRATCHPAD_FILE")
-            hyprctl dispatch movetoworkspace 1,address:"$addr"
-            head -n -1 "$SCRATCHPAD_FILE" > "${SCRATCHPAD_FILE}.tmp" && mv "${SCRATCHPAD_FILE}.tmp" "$SCRATCHPAD_FILE"
-        fi
-        ;;
+    if [ -n "$addr" ]; then
+        echo "$addr" >> "$SCRATCHPAD_FILE"
+        hyprctl dispatch movetoworkspace special,address:"$addr"
+    fi
+}
+
+restore_window() {
+    if [ -s "$SCRATCHPAD_FILE" ]; then
+        local addr
+        addr=$(tail -1 "$SCRATCHPAD_FILE")
+        hyprctl dispatch movetoworkspace 1,address:"$addr"
+        head -n -1 "$SCRATCHPAD_FILE" > "${SCRATCHPAD_FILE}.tmp" && mv "${SCRATCHPAD_FILE}.tmp" "$SCRATCHPAD_FILE"
+    fi
+}
+
+case "${1:-}" in
+    --toggle-scratchpad) toggle_scratchpad ;;
+    --minimize) minimize_window ;;
+    --restore) restore_window ;;
     *)
         echo "Usage: $0 {--toggle-scratchpad|--minimize|--restore}"
         exit 1
@@ -5578,7 +5779,7 @@ apply_mode() {
             notify-send "Mode: Gaming" "Performance governor, no idle"
             ;;
         presentation)
-            swaync-client -dnd 2>/dev/null || true
+            swaync-client -dn 2>/dev/null || true
             notify-send "Mode: Presentation" "DND enabled, fullscreen apps"
             ;;
         default|reset)
@@ -5587,7 +5788,7 @@ apply_mode() {
             if command -v cpupower &>/dev/null; then
                 sudo cpupower frequency-set -g schedutil 2>/dev/null || true
             fi
-            swaync-client -dnd-off 2>/dev/null || true
+            swaync-client -df 2>/dev/null || true
             notify-send "Mode: Default" "All settings restored"
             ;;
     esac
@@ -5761,7 +5962,7 @@ try:
     w = json.load(sys.stdin)
     x, y = w['at']
     ww, wh = w['size']
-    print(f'{x},{y} {ww}x{wh}')
+    print(f'{ww}x{wh}+{x}+{y}')
 except: pass
 " 2>/dev/null)
         if [ -z "$GEO" ]; then
@@ -5926,7 +6127,7 @@ FONT_DIR="$HOME/.local/share/fonts"
 mkdir -p "$FONT_DIR"
 
 echo "Installing Mona Sans..."
-MONA_URL="https://github.com/actuallyundefined/mona-sans/releases/latest/download/MonaSans.zip"
+MONA_URL="https://github.com/github/mona-sans/releases/latest/download/MonaSans.zip"
 TMP_DIR=$(mktemp -d)
 curl -L "$MONA_URL" -o "$TMP_DIR/mona.zip" 2>/dev/null
 unzip -qo "$TMP_DIR/mona.zip" -d "$TMP_DIR/mona" 2>/dev/null
@@ -5960,11 +6161,13 @@ GRUB_THEME_DIR="/boot/grub/themes/hypr-os"
 ASSETS_DIR="$HOME/hypr-os-custom/assets/grub"
 
 mkdir -p "$GRUB_THEME_DIR"
+mkdir -p "$ASSETS_DIR"
 
-# Copy custom assets
-if [ -d "$ASSETS_DIR" ] && [ "$(ls -A "$ASSETS_DIR" 2>/dev/null)" ]; then
+if [ "$(ls -A "$ASSETS_DIR" 2>/dev/null)" ]; then
     cp -r "$ASSETS_DIR"/* "$GRUB_THEME_DIR/"
     echo "Copied grub assets"
+else
+    echo "[WARN] Asset dir not found: $ASSETS_DIR — skipping custom assets, using defaults"
 fi
 
 # Write theme.txt if not present
@@ -6205,6 +6408,7 @@ set -euo pipefail
 
 THEME_DIR="/usr/share/sddm/themes/sugar-candy"
 ASSETS_DIR="$HOME/hypr-os-custom/assets/login"
+mkdir -p "$ASSETS_DIR"
 
 # Install theme if missing
 if [ ! -d "$THEME_DIR" ]; then
@@ -6218,9 +6422,10 @@ if [ ! -d "$THEME_DIR" ]; then
     fi
 fi
 
-# Copy custom login assets
-if [ -d "$ASSETS_DIR" ]; then
+if [ "$(ls -A "$ASSETS_DIR" 2>/dev/null)" ]; then
     cp -r "$ASSETS_DIR"/* "$THEME_DIR/" 2>/dev/null || true
+else
+    echo "[WARN] Asset dir not found: $ASSETS_DIR — skipping custom assets, using defaults"
 fi
 
 # Write sddm.conf
@@ -6837,7 +7042,7 @@ kitty_theme="dark"
 
 ---
 
-# FILE: `themes/dynamic/dawn.conf`
+# FILE: `themes/dynamic/dawn/colors.conf`
 
 ```ini
 # Dawn theme (05:00-08:00) — Warm colors
@@ -6850,7 +7055,21 @@ general {
 
 ---
 
-# FILE: `themes/dynamic/day.conf`
+# FILE: `themes/dynamic/dawn/theme.conf`
+
+```ini
+wallpaper="/home/jay/hypr-os-custom/cache/wallpapers/dawn.png"
+gtk_theme="catppuccin-mocha-mauve"
+icon_theme="Papirus-Dark"
+cursor_theme="Bibata-Modern-Ice"
+cursor_size=24
+kitty_theme="dark"
+
+```
+
+---
+
+# FILE: `themes/dynamic/day/colors.conf`
 
 ```ini
 # Day theme (08:00-17:00) — Neutral bright
@@ -6863,7 +7082,21 @@ general {
 
 ---
 
-# FILE: `themes/dynamic/dusk.conf`
+# FILE: `themes/dynamic/day/theme.conf`
+
+```ini
+wallpaper="/home/jay/hypr-os-custom/cache/wallpapers/day.png"
+gtk_theme="catppuccin-mocha-mauve"
+icon_theme="Papirus-Dark"
+cursor_theme="Bibata-Modern-Ice"
+cursor_size=24
+kitty_theme="dark"
+
+```
+
+---
+
+# FILE: `themes/dynamic/dusk/colors.conf`
 
 ```ini
 # Dusk theme (17:00-20:00) — Orange warm
@@ -6876,7 +7109,21 @@ general {
 
 ---
 
-# FILE: `themes/dynamic/night.conf`
+# FILE: `themes/dynamic/dusk/theme.conf`
+
+```ini
+wallpaper="/home/jay/hypr-os-custom/cache/wallpapers/dusk.png"
+gtk_theme="catppuccin-mocha-mauve"
+icon_theme="Papirus-Dark"
+cursor_theme="Bibata-Modern-Ice"
+cursor_size=24
+kitty_theme="dark"
+
+```
+
+---
+
+# FILE: `themes/dynamic/night/colors.conf`
 
 ```ini
 # Night theme (20:00-05:00) — Deep dark
@@ -6884,6 +7131,20 @@ general {
     col.active_border = rgb(cba6f7)
     col.inactive_border = rgb(1e1e2e)
 }
+
+```
+
+---
+
+# FILE: `themes/dynamic/night/theme.conf`
+
+```ini
+wallpaper="/home/jay/hypr-os-custom/cache/wallpapers/night.png"
+gtk_theme="catppuccin-mocha-mauve"
+icon_theme="Papirus-Dark"
+cursor_theme="Bibata-Modern-Ice"
+cursor_size=24
+kitty_theme="dark"
 
 ```
 

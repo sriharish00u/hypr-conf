@@ -58,6 +58,14 @@ fi
 log "Setting up symlinks..."
 bash "$HYPR_OS_DIR/scripts/setup/symlinks.sh" 2>>"$LOG_FILE"
 
+# 6b. Asset placeholders
+mkdir -p "$HYPR_OS_DIR/assets/grub"
+mkdir -p "$HYPR_OS_DIR/assets/login"
+mkdir -p "$HYPR_OS_DIR/cache/wallpapers"
+echo "Place your GRUB theme assets here" > "$HYPR_OS_DIR/assets/grub/README.md"
+echo "Place your SDDM login theme assets here" > "$HYPR_OS_DIR/assets/login/README.md"
+log "Asset directories created"
+
 # 7. Fonts
 log "Installing fonts..."
 bash "$HYPR_OS_DIR/scripts/setup/fonts.sh" 2>>"$LOG_FILE"

@@ -1,5 +1,21 @@
-const { Widget, App } = ags;
+const { Widget, App, Utils, Variable } = ags;
 const { Box, Button, Label, Window, Scrollable } = Widget;
+
+const clock = Variable('', {
+  poll: [1000, ['date', '+%H:%M:%S']],
+});
+
+const ms = Variable('', {
+  poll: [100, ['date', '+%3N']],
+});
+
+const date = Variable('', {
+  poll: [60000, ['date', '+%A, %B %d %Y']],
+});
+
+const cal = Variable('', {
+  poll: [3600000, ['cal']],
+});
 
 export default () => Window({
   name: 'calendar',
@@ -15,20 +31,20 @@ export default () => Window({
     children: [
       Label({
         className: 'calendar-clock',
-        label: Utils.exec('date "+%H:%M:%S"'),
+        label: clock.bind(),
       }),
       Label({
         className: 'calendar-ms',
-        label: Utils.exec('date "+%3N"'),
+        label: ms.bind(),
       }),
       Label({
         className: 'calendar-date',
-        label: Utils.exec('date "+%A, %B %d %Y"'),
+        label: date.bind(),
       }),
       Box({
         className: 'calendar-grid',
         children: [
-          Label({ label: Utils.exec('cal') }),
+          Label({ label: cal.bind() }),
         ],
       }),
       Box({

@@ -22,6 +22,8 @@ fi
 
 if [ "$(ls -A "$ASSETS_DIR" 2>/dev/null)" ]; then
     cp -r "$ASSETS_DIR"/* "$THEME_DIR/" 2>/dev/null || true
+else
+    echo "[WARN] Asset dir not found: $ASSETS_DIR — skipping custom assets, using defaults"
 fi
 
 # Write sddm.conf
