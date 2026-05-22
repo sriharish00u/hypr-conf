@@ -1,0 +1,15 @@
+[Unit]
+Description=hypr-os Auto Brightness Daemon
+Documentation=https://github.com/hypr-os-custom
+After=graphical-session.target
+Requires=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/hypr-os-custom/daemons/auto_brightness.py
+Restart=on-failure
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Package update check on network connect
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

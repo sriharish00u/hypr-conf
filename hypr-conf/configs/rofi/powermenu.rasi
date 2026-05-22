@@ -1,0 +1,58 @@
+* {
+    font: "Mona Sans 14";
+    location: center;
+}
+
+window {
+    transparency: "real";
+    width: 500px;
+    border-radius: 24px;
+    background-color: rgba(30, 30, 46, 0.95);
+    border: 1px solid rgba(69, 71, 90, 0.5);
+}
+
+mainbox {
+    children: [ listview ];
+    spacing: 12px;
+    padding: 24px 20px;
+}
+
+listview {
+    layout: horizontal;
+    lines: 1;
+    columns: 4;
+    spacing: 12px;
+    cycle: false;
+}
+
+element {
+    orientation: vertical;
+    padding: 20px 16px;
+    border-radius: 16px;
+    text-color: #cdd6f4;
+    background-color: rgba(49, 50, 68, 0.4);
+    children: [ element-icon, element-text ];
+    transition: background-color 150ms ease;
+}
+
+element selected {
+    background-color: rgba(243, 139, 168, 0.3);
+    text-color: #f38ba8;
+}
+
+element-icon {
+    size: 40px;
+    vertical-align: 0.5;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    font: "Mona Sans 11";
+    text-color: inherit;
+    horizontal-align: 0.5;
+    margin: 6px 0 0 0;
+}
+
+button {
+    font-size: 14px;
+}

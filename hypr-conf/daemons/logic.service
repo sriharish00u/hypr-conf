@@ -1,0 +1,15 @@
+[Unit]
+Description=hypr-os Logic Daemon
+Documentation=https://github.com/hypr-os-custom
+After=graphical-session.target
+Requires=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/hypr-os-custom/daemons/logic.py
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,76 @@
+format = """
+[](#89b4fa)\
+$os\
+$username\
+[](bg:#313244 fg:#89b4fa)\
+$directory\
+[](fg:#313244 bg:#45475a)\
+$git_branch\
+$git_status\
+[](fg:#45475a bg:#585b70)\
+$python\
+$node\
+$go\
+$rust\
+[](fg:#585b70)\
+$fill\
+$cmd_duration\
+$line_break\
+$character\
+"""
+
+[directory]
+style = "fg:#cdd6f4 bg:#313244"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "…/"
+repo_root_style = "fg:#a6e3a1 bg:#313244"
+
+[git_branch]
+style = "fg:#a6e3a1 bg:#45475a"
+format = "[ $symbol$branch ]($style)"
+
+[git_status]
+style = "fg:#f38ba8 bg:#45475a"
+format = "[$all_status$ahead_behind]($style)"
+
+[python]
+style = "fg:#f9e2af bg:#585b70"
+format = "[ $symbol$version ]($style)"
+
+[node]
+style = "fg:#89b4fa bg:#585b70"
+format = "[ $symbol$version ]($style)"
+
+[go]
+style = "fg:#89b4fa bg:#585b70"
+format = "[ $symbol$version ]($style)"
+
+[rust]
+style = "fg:#f5c2e7 bg:#585b70"
+format = "[ $symbol$version ]($style)"
+
+[cmd_duration]
+style = "fg:#a6adc8"
+format = "[⏱ $duration ]($style)"
+min_time = 2000
+
+[character]
+success_symbol = "[❯](fg:#89b4fa)"
+error_symbol = "[❯](fg:#f38ba8)"
+vicmd_symbol = "[❮](fg:#cba6f7)"
+
+[os]
+disabled = false
+style = "fg:#cdd6f4 bg:#89b4fa"
+format = "[ $symbol ]($style)"
+
+[username]
+style_user = "fg:#cdd6f4 bg:#89b4fa"
+style_root = "fg:#cdd6f4 bg:#f38ba8"
+format = "[ $user ]($style)"
+show_always = false
+
+[fill]
+style = "fg:#45475a"
+symbol = "·"

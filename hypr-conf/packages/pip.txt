@@ -1,0 +1,3 @@
+# hypr-os-custom — Python packages
+requests
+dbus-python

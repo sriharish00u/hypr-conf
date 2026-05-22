@@ -1,0 +1,13 @@
+# hypr-os-custom — AUR packages
+hyprgrass
+hyprexpo
+bibata-cursor-theme-bin
+catppuccin-gtk-theme-mocha
+sddm-sugar-candy-git
+nerd-fonts-jetbrains-mono
+mona-sans-fonts
+nbfc-linux
+gsconnect
+rofimoji
+swayosd-git
+cliphist

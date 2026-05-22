@@ -1,0 +1,54 @@
+{
+  "position": "top-center",
+  "max-notifications": 5,
+  "notification-body-text-limit": 200,
+  "notification-limit": 50,
+  "notification-icon-size": 36,
+  "notification-visibility": {
+    "app-name": false,
+    "app-icon": true,
+    "body": true,
+    "buttons": true,
+    "image": true,
+    "summary": true
+  },
+  "notification-window-width": 380,
+  "notification-window-margin": [12, 12, 12, 12],
+  "notification-close-on-click": true,
+  "notification-inline-replies": true,
+  "notification-timeout": 4000,
+  "timeout": 10,
+  "positionX": "center",
+  "positionY": "top",
+  "control-center-margin-top": 8,
+  "control-center-margin-bottom": 8,
+  "control-center-margin-right": 8,
+  "control-center-margin-left": 8,
+  "control-center-width": 400,
+  "control-center-height": 700,
+  "fit-to-screen": true,
+  "widgets": ["notifications", "buttons-grid", "dnd", "mpris", "volume"],
+  "widget-config": {
+    "buttons-grid": {
+      "buttons": [
+        ["", "Power", "~/.config/hypr/scripts/powermenu.sh"],
+        ["", "WiFi", "nmtui"],
+        ["", "Bluetooth", "bluetoothctl power on"],
+        ["", "Volume", "pavucontrol"],
+        ["", "Calendar", "gnome-calendar --show"],
+        ["", "Screenshot", "~/.config/hypr/scripts/screenshot.sh --menu"]
+      ]
+    },
+    "mpris": {
+      "image-position": "left",
+      "image-radius": 12,
+      "image-size": 56
+    },
+    "volume": {
+      "label": "Volume"
+    },
+    "dnd": {
+      "label": "Do Not Disturb"
+    }
+  }
+}

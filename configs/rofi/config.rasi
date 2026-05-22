@@ -1,0 +1,54 @@
+* {
+    font: "Mona Sans 12";
+    location: center;
+    no-border: true;
+}
+
+window {
+    transparency: "real";
+    fullscreen: false;
+    width: 400px;
+    border-radius: 12px;
+    background-color: rgba(30, 30, 46, 0.95);
+    border: 1px solid rgba(69, 71, 90, 0.5);
+}
+
+mainbox {
+    children: [ inputbar, listview ];
+    spacing: 8px;
+    padding: 12px;
+}
+
+inputbar {
+    background-color: rgba(49, 50, 68, 0.6);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-color: #cdd6f4;
+    placeholder-color: #a6adc8;
+}
+
+listview {
+    lines: 8;
+    columns: 1;
+    spacing: 4px;
+}
+
+element {
+    padding: 8px 12px;
+    border-radius: 8px;
+    text-color: #cdd6f4;
+}
+
+element selected {
+    background-color: rgba(137, 180, 250, 0.25);
+    text-color: #89b4fa;
+}
+
+element-icon {
+    size: 24px;
+}
+
+element-text {
+    vertical-align: 0.5;
+    text-color: inherit;
+}
